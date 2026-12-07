@@ -68,6 +68,7 @@ public partial class TrayTooltipView : Window
                 : Math.Clamp(yDip - h - 14, work.Top + 4, work.Bottom - h - 4);
 
             Show();
+            SpinGlow.Storyboard?.Resume(this);
         }
         _hideTimer.Start();
     }
@@ -89,7 +90,10 @@ public partial class TrayTooltipView : Window
     {
         _hideTimer.Stop();
         if (IsVisible)
+        {
+            SpinGlow.Storyboard?.Pause(this);
             Hide();
+        }
     }
 
     [StructLayout(LayoutKind.Sequential)]

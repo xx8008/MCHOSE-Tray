@@ -60,15 +60,22 @@ public partial class App : Application
         _settings = AppSettings.Load();
         AppThemes.Apply(_settings.ThemeId);
 
-        _trayTooltip = new TrayTooltipView();
         _tray = new TaskbarIcon
         {
             ToolTipText = string.Empty,
             NoLeftClickDelay = true,
-            LeftClickCommand = new RelayCommand(() => { _trayTooltip.HidePopup(); ShowWindow(); }),
+            LeftClickCommand = new RelayCommand(() => { _trayTooltip?.HidePopup(); ShowWindow(); }),
             ContextMenu = BuildMenu(),
         };
-        _tray.TrayMouseMove += (_, _) => _trayTooltip?.ShowAtCursor();
+        _tray.TrayMouseMove += (_, _) =>
+        {
+            if (_trayTooltip is null)
+            {
+                _trayTooltip = new TrayTooltipView();
+                _trayTooltip.Update(_last);
+            }
+            _trayTooltip.ShowAtCursor();
+        };
         UpdateTray(_last, force: true);
         _tray.ForceCreate(enablesEfficiencyMode: false);
 
@@ -113,7 +120,11 @@ public partial class App : Application
             _window.RefreshRequested += () => _monitor?.RefreshAll();
             _window.SettingsChanged += OnSettingsChanged;
             _window.ApplyRequested = write => _monitor?.ApplyAsync(write) ?? Task.FromResult(false);
-            _window.Closed += (_, _) => _window = null;
+            _window.Closed += (_, _) =>
+            {
+                _window = null;
+                GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+            };
             _window.Update(_last);
             _monitor?.RefreshAll(); // show fresh mouse settings when the window opens
         }

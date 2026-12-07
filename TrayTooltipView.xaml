@@ -87,7 +87,7 @@
 
     <Window.Triggers>
         <EventTrigger RoutedEvent="Loaded">
-            <BeginStoryboard>
+            <BeginStoryboard x:Name="SpinGlow">
                 <Storyboard>
                     <DoubleAnimation Storyboard.TargetName="HaloSpin" Storyboard.TargetProperty="Angle"
                                      From="0" To="360" Duration="0:0:2.2" RepeatBehavior="Forever" />

@@ -676,7 +676,10 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBoxItem">
                     <Grid Margin="3,1">
-                        <Border x:Name="GlowRing" CornerRadius="6" Opacity="0" IsHitTestVisible="False" BorderThickness="1.25">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <Border x:Name="GlowRing" CornerRadius="6" Opacity="0" IsHitTestVisible="False" BorderThickness="1.5">
                             <Border.BorderBrush>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                     <LinearGradientBrush.RelativeTransform>
@@ -689,9 +692,6 @@
                                     <GradientStop Color="{DynamicResource GlowStop0}" Offset="1.0" />
                                 </LinearGradientBrush>
                             </Border.BorderBrush>
-                        </Border>
-                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter />
                         </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -800,13 +800,18 @@
                             </Border.BorderBrush>
                         </Border>
 
-                        <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
-                               AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
-                            <Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="260" Margin="0,4,0,0"
-                                    Background="#111723" BorderBrush="#2C3A57" BorderThickness="1" CornerRadius="8"
-                                    Padding="0,4">
-                                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                    <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
+                        <Popup x:Name="Popup" Placement="Bottom" VerticalOffset="2"
+                               IsOpen="{TemplateBinding IsDropDownOpen}"
+                               AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+                            <Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="260"
+                                    Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderMutedBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="0,4">
+                                <ScrollViewer x:Name="DropDownScrollViewer" Focusable="False"
+                                              SnapsToDevicePixels="True" CanContentScroll="False"
+                                              PanningMode="None" VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter x:Name="ItemsPresenter"
+                                                    KeyboardNavigation.DirectionalNavigation="Contained"
+                                                    SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
                                 </ScrollViewer>
                             </Border>
                         </Popup>
@@ -891,24 +896,63 @@
          ScrollBar (Slim dark)
          =================================================================== -->
     <Style TargetType="ScrollBar">
-        <Setter Property="Width" Value="8" />
+        <Setter Property="Width" Value="10" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollBar">
-                    <Grid Background="Transparent">
+                    <Border Background="{DynamicResource BgDeepBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="5" Margin="1,2">
                         <Track x:Name="PART_Track" IsDirectionReversed="True">
                             <Track.Thumb>
-                                <Thumb>
+                                <Thumb Cursor="Hand">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border Background="#2A364F" CornerRadius="4" Margin="1" />
+                                            <Grid Margin="1">
+                                                <Border x:Name="ThumbBg" Background="{DynamicResource BgControlBrush}"
+                                                        BorderBrush="{DynamicResource BorderMutedBrush}" BorderThickness="1" CornerRadius="4" />
+                                                <Border x:Name="GlowRing" CornerRadius="4" Opacity="0" IsHitTestVisible="False" BorderThickness="1.25">
+                                                    <Border.BorderBrush>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                            <LinearGradientBrush.RelativeTransform>
+                                                                <RotateTransform x:Name="RingSpin" CenterX="0.5" CenterY="0.5" Angle="0" />
+                                                            </LinearGradientBrush.RelativeTransform>
+                                                            <GradientStop Color="{DynamicResource GlowStop0}" Offset="0.0" />
+                                                            <GradientStop Color="{DynamicResource GlowStop1}" Offset="0.25" />
+                                                            <GradientStop Color="{DynamicResource GlowStop2}" Offset="0.5" />
+                                                            <GradientStop Color="{DynamicResource GlowStop3}" Offset="0.75" />
+                                                            <GradientStop Color="{DynamicResource GlowStop0}" Offset="1.0" />
+                                                        </LinearGradientBrush>
+                                                    </Border.BorderBrush>
+                                                </Border>
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="ThumbBg" Property="Background" Value="{DynamicResource BgControlHoverBrush}" />
+                                                    <Trigger.EnterActions>
+                                                        <BeginStoryboard x:Name="ScrollGlowIn">
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="GlowRing" Storyboard.TargetProperty="Opacity" To="1.0" Duration="0:0:0.12" />
+                                                                <DoubleAnimation Storyboard.TargetName="RingSpin" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:1.6" RepeatBehavior="Forever" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.EnterActions>
+                                                    <Trigger.ExitActions>
+                                                        <StopStoryboard BeginStoryboardName="ScrollGlowIn" />
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="GlowRing" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.ExitActions>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
                             </Track.Thumb>
                         </Track>
-                    </Grid>
+                    </Border>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -927,11 +971,37 @@
     </Style>
 
     <Style TargetType="ContextMenu">
-        <Setter Property="Background" Value="#111724" />
-        <Setter Property="BorderBrush" Value="#2A3854" />
+        <Setter Property="Background" Value="{DynamicResource BgCardBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderMutedBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="4" />
         <Setter Property="HasDropShadow" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContextMenu">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="10"
+                            Padding="{TemplateBinding Padding}">
+                        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Resources>
+            <Style TargetType="Separator">
+                <Setter Property="Height" Value="1" />
+                <Setter Property="Margin" Value="8,4" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Separator">
+                            <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </Style.Resources>
     </Style>
 
     <Style TargetType="MenuItem">
@@ -942,7 +1012,10 @@
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
                     <Grid Margin="2,1">
-                        <Border x:Name="GlowRing" CornerRadius="6" Opacity="0" IsHitTestVisible="False" BorderThickness="1.25">
+                        <Border x:Name="Bg" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter ContentSource="Header" />
+                        </Border>
+                        <Border x:Name="GlowRing" CornerRadius="6" Opacity="0" IsHitTestVisible="False" BorderThickness="1.5">
                             <Border.BorderBrush>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                     <LinearGradientBrush.RelativeTransform>
@@ -955,9 +1028,6 @@
                                     <GradientStop Color="{DynamicResource GlowStop0}" Offset="1.0" />
                                 </LinearGradientBrush>
                             </Border.BorderBrush>
-                        </Border>
-                        <Border x:Name="Bg" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter ContentSource="Header" />
                         </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
