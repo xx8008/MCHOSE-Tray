@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
 using MCHOSE.Protocol;
 
 namespace MCHOSE;
@@ -27,17 +29,15 @@ public partial class MainWindow : Window
         _settings = settings;
         InitializeComponent();
         LoadSettings();
-        AboutTitleText.Text = $"{Texts.AppName} {Texts.Version}";
-        AboutAuthorRun.Text = $"© {Texts.Author}";
-        RepoLinkRun.Text = "GitHub";
-        RepoLink.ToolTip = Texts.RepositoryUrl;
+        ApplyTextGlows();
+        AppThemes.ThemeApplied += ApplyTextGlows;
+        Closed += (_, _) => AppThemes.ThemeApplied -= ApplyTextGlows;
     }
 
-    /// <summary>Opens the project page in the default browser (only on click - the app itself never goes online).</summary>
-    private void RepoLink_Click(object sender, RoutedEventArgs e)
+    private void ApplyTextGlows()
     {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Texts.RepositoryUrl) { UseShellExecute = true }); }
-        catch (Exception) { /* no browser registered - nothing to do */ }
+        AppThemes.ApplyPulseGlow(TitleGlow, _settings.ThemeId);
+        AppThemes.ApplyPulseGlow(PercentGlow, _settings.ThemeId);
     }
 
     // ---------------------------------------------------------------- app settings page
@@ -45,6 +45,17 @@ public partial class MainWindow : Window
     private void LoadSettings()
     {
         _loading = true;
+        ThemeBox.Items.Clear();
+        foreach (var theme in AppThemes.All)
+        {
+            var item = new ComboBoxItem { Content = theme.Name, Tag = theme.Id };
+            ThemeBox.Items.Add(item);
+            if (string.Equals(theme.Id, _settings.ThemeId, StringComparison.OrdinalIgnoreCase))
+                ThemeBox.SelectedItem = item;
+        }
+        if (ThemeBox.SelectedItem is null && ThemeBox.Items.Count > 0)
+            ThemeBox.SelectedIndex = 0;
+
         NotificationsBox.IsChecked = _settings.Notifications;
         AnimateChargingBox.IsChecked = _settings.AnimateCharging;
         Fill(LowBox, AppSettings.LowThresholdOptions, _settings.LowThreshold, v => $"{v}%");
@@ -73,6 +84,11 @@ public partial class MainWindow : Window
     private void Setting_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
+        if (ThemeBox.SelectedItem is ComboBoxItem { Tag: string themeId })
+        {
+            _settings.ThemeId = themeId;
+            AppThemes.Apply(themeId);
+        }
         _settings.Notifications = NotificationsBox.IsChecked == true;
         _settings.AnimateCharging = AnimateChargingBox.IsChecked == true;
         _settings.LowThreshold = Selected(LowBox, _settings.LowThreshold);
@@ -106,9 +122,10 @@ public partial class MainWindow : Window
         if (s.LastValid is not { } st)
         {
             PercentText.Text = "–";
-            ChargeText.Text = "";
+            ChargeText.Text = "Waiting";
             BatteryBar.Value = 0;
             ConnectionText.Text = DeviceText.Text = FirmwareText.Text = LastReadText.Text = "–";
+            UpdateStatusIndicator(live: false, searching: true);
             ShowMouseSettings(null, null, live: false);
             return;
         }
@@ -117,7 +134,8 @@ public partial class MainWindow : Window
         if (live)
             StateRun.Text = st.Connection == ConnectionType.Usb ? "Connected via USB cable" : $"Connected ({Texts.Connection(st.Connection)})";
         PercentText.Text = st.BatteryPercent.ToString();
-        ChargeText.Text = !live ? "" : st.IsFull ? "✓ Fully charged" : st.IsCharging ? "⚡ Charging" : "On battery";
+        ChargeText.Text = !live ? "Offline / Asleep" : st.IsFull ? "✓ Fully charged" : st.IsCharging ? "⚡ Charging" : "On battery";
+        UpdateStatusIndicator(live, searching: false, st.Connection);
         BatteryBar.Value = st.BatteryPercent;
         ConnectionText.Text = live ? Texts.Connection(st.Connection) : "–";
         DeviceText.Text = $"{st.MouseVendorId:X4}:{st.MouseProductId:X4}" +
@@ -370,6 +388,28 @@ public partial class MainWindow : Window
     private void Refresh_Click(object sender, RoutedEventArgs e)
     {
         StateRun.Text = "Refreshing…";
+        SidebarStatusText.Text = "Refreshing…";
         RefreshRequested?.Invoke();
+    }
+
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void UpdateStatusIndicator(bool live, bool searching, ConnectionType connection = ConnectionType.Usb)
+    {
+        Color dotColor = live
+            ? AppThemes.Get(_settings.ThemeId).CycleStops[0]
+            : searching
+                ? AppThemes.Get(_settings.ThemeId).CycleStops[1]
+                : Color.FromRgb(0x64, 0x74, 0x8B);
+
+        StatusDot.Fill = new SolidColorBrush(dotColor);
+        if (StatusDot.Effect is DropShadowEffect glow)
+            glow.Color = dotColor;
+
+        SidebarStatusText.Text = live
+            ? (connection == ConnectionType.Usb ? "USB Wired" : "2.4 GHz Live")
+            : searching ? "Scanning…" : "Asleep";
     }
 }

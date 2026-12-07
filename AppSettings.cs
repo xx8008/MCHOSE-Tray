@@ -14,6 +14,7 @@ public sealed class AppSettings
     public int PollIntervalSeconds { get; set; } = 60;
     public bool Notifications { get; set; } = true;
     public bool AnimateCharging { get; set; } = true;
+    public string ThemeId { get; set; } = "aurora";
 
     public static readonly int[] LowThresholdOptions = [10, 15, 20, 25, 30, 40];
     public static readonly int[] CriticalThresholdOptions = [5, 10, 15];

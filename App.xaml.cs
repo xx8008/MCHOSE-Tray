@@ -18,6 +18,7 @@ public partial class App : Application
     private Mutex? _singleInstance;
     private EventWaitHandle? _showSignal;
     private TaskbarIcon? _tray;
+    private TrayTooltipView? _trayTooltip;
     private MainWindow? _window;
     private MouseMonitor? _monitor;
     private AppSettings _settings = new();
@@ -56,16 +57,18 @@ public partial class App : Application
         ThreadPool.RegisterWaitForSingleObject(_showSignal,
             (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, Timeout.Infinite, executeOnlyOnce: false);
 
-        ThemeMode = ThemeMode.System; // Fluent (Windows 11): Mica, light/dark following the system, accent colour
         _settings = AppSettings.Load();
+        AppThemes.Apply(_settings.ThemeId);
 
+        _trayTooltip = new TrayTooltipView();
         _tray = new TaskbarIcon
         {
-            ToolTipText = Texts.AppName,
+            ToolTipText = string.Empty,
             NoLeftClickDelay = true,
-            LeftClickCommand = new RelayCommand(ShowWindow),
+            LeftClickCommand = new RelayCommand(() => { _trayTooltip.HidePopup(); ShowWindow(); }),
             ContextMenu = BuildMenu(),
         };
+        _tray.TrayMouseMove += (_, _) => _trayTooltip?.ShowAtCursor();
         UpdateTray(_last, force: true);
         _tray.ForceCreate(enablesEfficiencyMode: false);
 
@@ -122,6 +125,7 @@ public partial class App : Application
 
     private void OnSettingsChanged()
     {
+        AppThemes.Apply(_settings.ThemeId);
         if (_monitor is not null)
             _monitor.PollInterval = TimeSpan.FromSeconds(_settings.PollIntervalSeconds);
         UpdateTray(_last, force: true);
@@ -145,12 +149,12 @@ public partial class App : Application
     private void UpdateTray(MonitorSnapshot s, bool force = false)
     {
         if (_tray is null) return;
-        _tray.ToolTipText = Texts.ToolTip(s);
+        _trayTooltip?.Update(s);
 
         var st = s.LastValid;
         bool live = s.State == MonitorState.Ok;
         var model = st is null
-            ? new TrayIconModel("?", 0, BarKind.None, Stale: true, Alert: false)
+            ? new TrayIconModel("?", 0, BarKind.None, Stale: true, Alert: false, ThemeId: _settings.ThemeId)
             : new TrayIconModel(
                 st.BatteryPercent.ToString(),
                 st.BatteryPercent,
@@ -160,16 +164,17 @@ public partial class App : Application
                 : st.BatteryPercent <= 50 ? BarKind.Medium
                 : BarKind.Good,
                 Stale: !live,
-                Alert: live && !st.IsOnCharger && st.BatteryPercent <= _settings.LowThreshold);
+                Alert: live && !st.IsOnCharger && st.BatteryPercent <= _settings.LowThreshold,
+                ThemeId: _settings.ThemeId);
 
         if (!force && model == _iconModel) return;
         _iconModel = model;
 
         StopChargeAnimation();
-        if (model.Bar == BarKind.Charging && _settings.AnimateCharging)
-            StartChargeAnimation(model);
+        if (!model.Stale)
+            StartTrayAnimation(model, animateChargeFill: model.Bar == BarKind.Charging && _settings.AnimateCharging);
         else
-            ShowStaticIcon(model); // when charging without animation: blue bar at the real level + bolt
+            ShowStaticIcon(model);
     }
 
     private void ShowStaticIcon(TrayIconModel model)
@@ -178,18 +183,16 @@ public partial class App : Application
         _tray!.Icon = TrayIconRenderer.Render(model);
     }
 
-    // Charging animation: the bar fills smoothly 0 → 100 %, holds briefly, then restarts from 0.
-    // All frames are rendered once per state; the timer only swaps ready-made icons
-    // (a handful of tray updates per second, no drawing).
-    private const int ChargeFillMs = 2000;
+    // Color-cycling (and optional charging fill) animation: all frames are rendered once per state;
+    // the timer only swaps ready-made icon handles.
+    private const int CycleDurationMs = 3000;
 
-    private void StartChargeAnimation(TrayIconModel model)
+    private void StartTrayAnimation(TrayIconModel model, bool animateChargeFill)
     {
-        _chargeFrames = TrayIconRenderer.RenderChargingFrames(model);
+        _chargeFrames = TrayIconRenderer.RenderAnimatedFrames(model, animateChargeFill);
         _chargeFrame = 0;
         _chargeTimer ??= CreateChargeTimer();
-        // One frame per pixel of bar width while filling (icon size + 1 frames).
-        _chargeTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(60, ChargeFillMs / (TrayIconRenderer.IconSize + 1)));
+        _chargeTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(60, CycleDurationMs / TrayIconRenderer.CycleFrameCount));
         OnChargeTick(null, EventArgs.Empty);
         _chargeTimer.Start();
     }
@@ -260,6 +263,7 @@ public partial class App : Application
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _chargeTimer?.Stop();
         _monitor?.Dispose();
+        _trayTooltip?.Close();
         _tray?.Dispose();
         _showSignal?.Dispose();
         _singleInstance?.Dispose();
