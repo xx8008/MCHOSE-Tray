@@ -36,7 +36,7 @@ MCHOSE Tray talks directly to your MCHOSE mouse over local USB HID (both 2.4 GHz
 
 ### Glowing Taskbar Tray Icon & Hover Popup
 <p align="left">
-  <img src="docs/images/tray-neon.png" height="72" alt="Glowing tray icon">
+  <img src="docs/images/tray-popup.png" height="90" alt="Glowing tray hover popup">
   <img src="docs/images/tray-charging.png" height="72" alt="Charging tray icon">
 </p>
 
